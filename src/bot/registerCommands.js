@@ -29,21 +29,31 @@ const commands = [
   },
   {
     name: 'resources',
-    description: 'Get study tips and academic resources from Rutgers Learning Centers',
+    description: 'Browse study tips and academic resources from Rutgers Learning Centers',
     options: [
       {
-        name: 'topic',
+        name: 'category',
         type: 3,
-        description: 'Topic you want resources for (optional)',
+        description: 'Which category of resources?',
         required: false,
         choices: [
-          { name: 'Note Taking', value: 'note_taking' },
-          { name: 'Test Prep', value: 'test_prep' },
-          { name: 'Time Management', value: 'time_management' },
-          { name: 'Reading Strategies', value: 'reading_strategies' },
-          { name: 'Academic Integrity', value: 'academic_integrity' },
-          { name: 'Study Groups', value: 'study_groups' }
+          { name: '🎯 Ace Your Exams',              value: 'ace-your-exams' },
+          { name: '📚 Classroom Basics',            value: 'classroom-basics' },
+          { name: '🎓 Graduate School',             value: 'graduate-school' },
+          { name: '✏️ Grammar Fundamentals',        value: 'grammar-fundamentals' },
+          { name: '💻 Online Learning',             value: 'online-learning' },
+          { name: '🌿 Student Wellness',            value: 'student-wellness' },
+          { name: '🧠 Study Smarter',              value: 'study-smarter' },
+          { name: '⭐ Tips for Successful Students', value: 'tips-successful-students' },
+          { name: '📝 Writing Tips',               value: 'writing-tips' },
         ]
+      },
+      {
+        name: 'article',
+        type: 3,
+        description: 'Which article? (pick a category first, then type to search)',
+        required: false,
+        autocomplete: true
       }
     ]
   },

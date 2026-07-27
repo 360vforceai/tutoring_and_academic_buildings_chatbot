@@ -15,7 +15,8 @@
   "type": "commonjs",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node src/bot/index.js",
+    "register": "node src/bot/registerCommands.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.1",
