@@ -8,6 +8,84 @@ const {
 } = require('../utils/memoryService');
 const logger = require('../utils/logger');
 
+// ── Static data ───────────────────────────────────────────────────────────────
+// Hardcoded from learningcenters.rutgers.edu/about-learning-centers/locations-hours
+// Update here if hours or room details change.
+ 
+const HOURS_DATA = {
+  fall_spring: {
+    label: 'Fall & Spring Semesters',
+    note: 'Closed Saturdays. Also closed for winter and spring breaks.',
+    rows: [
+      { day: 'Monday – Thursday', open: '8:30 a.m.', close: '9:00 p.m.' },
+      { day: 'Friday',            open: '8:30 a.m.', close: '5:00 p.m.' },
+      { day: 'Saturday',          open: '—',         close: 'Closed'     },
+      { day: 'Sunday',            open: '4:00 p.m.', close: '9:00 p.m.' },
+    ]
+  },
+  summer: {
+    label: 'Summer Session',
+    note: 'Closed Saturdays and Sundays during the summer session.',
+    rows: [
+      { day: 'Monday – Friday', open: '8:30 a.m.', close: '5:00 p.m.' },
+      { day: 'Saturday',        open: '—',         close: 'Closed'     },
+      { day: 'Sunday',          open: '—',         close: 'Closed'     },
+    ]
+  }
+};
+ 
+const CAMPUS_DATA = {
+  busch: {
+    name: 'Busch Learning Center',
+    building: 'T. Alexander Pond Science and Engineering Resource Center (SERC), Room 106',
+    address: '118 Frelinghuysen Road, Piscataway, NJ 08854',
+    phone: '848-445-4322',
+    mapsUrl: 'https://maps.rutgers.edu/#/?lat=40.522676741491665&lng=-74.46251154932338&selected=3854&sidebar=true&zoom=17',
+    rooms: [
+      'SERC 104 — Large study group room (30 people), large monitor, multiple whiteboards',
+      'SERC 105A — Small study group room (5 people), large monitor',
+    ]
+  },
+  college_ave: {
+    name: 'College Avenue Learning Center',
+    building: 'Rutgers Academic Building, West Wing, Room 1125',
+    address: '15 Seminary Place, New Brunswick, NJ 08901',
+    phone: '848-932-0561',
+    mapsUrl: 'https://maps.rutgers.edu/#/?lat=40.522676741491665&lng=-74.46251154932338&selected=3854&sidebar=true&zoom=17',
+    rooms: [
+      'Collaborative Room 1150A — 30 people, monitor, projector, whiteboards',
+      'Collaborative Room 1150B — 30 people, monitor, whiteboards',
+      'Conference Room 1245 — 12 people, monitor, whiteboards',
+      'Meeting Room 1251 — 6 people, monitor, whiteboards',
+    ]
+  },
+  cook_douglass: {
+    name: 'Cook/Douglass Learning Center',
+    building: 'Loree Classroom/Office Building, Room 124',
+    address: '72 Lipman Drive, New Brunswick, NJ 08901',
+    phone: '848-932-1660',
+    mapsUrl: 'https://maps.rutgers.edu/#/?lat=40.48324585845102&lng=-74.43524148754256&selected=8432&sidebar=true&zoom=17',
+    rooms: [
+      'Study Group Spaces — 10–15 people each, reservable',
+      'Additional Study Spaces — 10–15 people each, reservable',
+    ]
+  },
+  livingston: {
+    name: 'Livingston Learning Center',
+    building: 'Tillett Hall, Room 111',
+    address: '53 Avenue E, Piscataway, NJ 08854',
+    phone: '848-445-0986',
+    mapsUrl: 'https://maps.rutgers.edu/#/?lat=40.52168462818824&lng=-74.43567759779887&selected=4146&sidebar=true&zoom=17',
+    rooms: [
+      'Collaborative Room 111P — 18 people, monitor, whiteboards',
+      'Collaborative Rooms 111NP (combined) — 36 people, 2 monitors, whiteboards',
+      'Collaborative Rooms 111MNP (combined) — 54 people, 3 monitors, whiteboards',
+      'Conference Room 111L — 12 people, monitor, whiteboards',
+      'Small Meeting Room 111H — 3 people, dry erase boards',
+    ]
+  }
+};
+
 // ── Resource catalog ─────────────────────────────────────────────────────────
 // Category slug → display name + article list
 // Article value = the URL slug after /resources/ on learningcenters.rutgers.edu
@@ -350,6 +428,107 @@ async function handleAutocomplete(interaction) {
   await interaction.respond([]).catch(() => {});
 }
 
+function buildHoursTable(hoursObj) {
+  return hoursObj.rows
+    .map(r => `\`${r.day.padEnd(20)}\` ${r.open} – ${r.close}`)
+    .join('\n');
+}
+
+// ── /hours handler ────────────────────────────────────────────────────────────
+ 
+async function handleHours(interaction, userId) {
+  const campus = interaction.options.getString('campus'); // null = show all
+ 
+  // ── Single campus view ────────────────────────────────────────────────────
+  if (campus) {
+    const c = CAMPUS_DATA[campus];
+    if (!c) {
+      await interaction.editReply('Unknown campus. Please choose from the dropdown.')
+        .catch(() => {});
+      return;
+    }
+ 
+    const embed = {
+      color: 0xCC0033,
+      title: `📍 ${c.name}`,
+      url: c.mapsUrl,
+      fields: [
+        {
+          name: '🏛️ Location',
+          value: `${c.building}\n${c.address}\n📞 ${c.phone}`,
+          inline: false
+        },
+        {
+          name: '🕐 Fall & Spring Hours',
+          value: buildHoursTable(HOURS_DATA.fall_spring) +
+                 `\n*${HOURS_DATA.fall_spring.note}*`,
+          inline: false
+        },
+        {
+          name: '☀️ Summer Hours',
+          value: buildHoursTable(HOURS_DATA.summer) +
+                 `\n*${HOURS_DATA.summer.note}*`,
+          inline: false
+        },
+        {
+          name: '🚪 Active Learning Spaces',
+          value: c.rooms.map(r => `• ${r}`).join('\n'),
+          inline: false
+        },
+        {
+          name: '📅 Reserve a Room',
+          value: 'Courses can reserve spaces via [Academic Scheduling](https://scheduling.rutgers.edu/). All others: [contact the Learning Centers](https://rutgers.ca1.qualtrics.com/jfe/form/SV_8Bw81uwvDsB2c7Q).',
+          inline: false
+        }
+      ],
+      footer: { text: 'Rutgers Learning Centers · learningcenters.rutgers.edu' }
+    };
+ 
+    await interaction.editReply({ embeds: [embed] }).catch(() => {});
+    logger.info('Handled /hours', { userId, campus });
+    return;
+  }
+ 
+  // ── All campuses overview ─────────────────────────────────────────────────
+  const campusFields = Object.values(CAMPUS_DATA).map(c => ({
+    name: `📍 ${c.name}`,
+    value: `${c.building}\n${c.address}\n📞 ${c.phone}\n[View on map](${c.mapsUrl})`,
+    inline: true
+  }));
+ 
+  const embed = {
+    color: 0xCC0033,
+    title: '🕐 Rutgers Learning Centers — Locations & Hours',
+    description: 'Online services are often available for extended hours during evenings, weekends, and breaks when physical centers are closed.',
+    fields: [
+      ...campusFields,
+      // spacer so the next two full-width fields aren't awkwardly beside an inline
+      { name: '\u200b', value: '\u200b', inline: false },
+      {
+        name: '📅 Fall & Spring Semesters',
+        value: buildHoursTable(HOURS_DATA.fall_spring) +
+               `\n*${HOURS_DATA.fall_spring.note}*`,
+        inline: false
+      },
+      {
+        name: '☀️ Summer Session',
+        value: buildHoursTable(HOURS_DATA.summer) +
+               `\n*${HOURS_DATA.summer.note}*`,
+        inline: false
+      },
+      {
+        name: '💡 Tip',
+        value: 'Use `/hours campus:Busch` (or any campus) to see room details and active learning spaces.',
+        inline: false
+      }
+    ],
+    footer: { text: 'Rutgers Learning Centers · learningcenters.rutgers.edu' }
+  };
+ 
+  await interaction.editReply({ embeds: [embed] }).catch(() => {});
+  logger.info('Handled /hours', { userId, campus: 'all' });
+}
+
 // ── /resources ────────────────────────────────────────────────────────────────
 // category → static dropdown (9 choices)
 // article  → autocomplete filtered by selected category
@@ -488,6 +667,9 @@ async function handleHelp(interaction) {
     '`/resources [category] [article]` — Browse study tips and academic resources by topic.',
     '   Pick a category (e.g. Ace Your Exams, Study Smarter) then select a specific article.',
     '',
+    '`/hours [campus]` — View hours of operation for Learning Centers.',
+    '   Pick a campus (e.g. Busch, Livingston) then select a specific location.',
+    '',
     '`/ask <question>` — Ask anything about Rutgers academic support, tutoring, or study strategies.',
     '',
     '`/help` — Show this message.',
@@ -514,7 +696,7 @@ async function handleInteraction(interaction) {
   if (!interaction.isChatInputCommand()) return;
 
   const { commandName } = interaction;
-  const validCommands = ['resources', 'ask', 'help'];
+  const validCommands = ['resources', 'ask', 'help', 'hours'];
   if (!validCommands.includes(commandName)) return;
 
   const userId = interaction.user.id;
@@ -549,6 +731,7 @@ async function handleInteraction(interaction) {
     if (commandName === 'resources') await handleResources(interaction, userId, username);
     if (commandName === 'ask')       await handleAsk(interaction, userId, username);
     if (commandName === 'help')      await handleHelp(interaction);
+    if (commandName === 'hours')     await handleHours(interaction, userId);
   } catch (err) {
     logger.error('Interaction handler error:', err.message);
     await interaction
