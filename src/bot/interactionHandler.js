@@ -86,6 +86,83 @@ const CAMPUS_DATA = {
   }
 };
 
+// ── Tutoring service catalog ──────────────────────────────────────────────────
+// Hardcoded from learningcenters.rutgers.edu/student-services (and its subpages).
+// Real per-course/per-timeslot tutor availability lives only in Penji (external
+// scheduling app) — it's not published anywhere on the site as scrapable data,
+// so we never fabricate "is X tutored at Y campus" answers. Instead we match the
+// subject the student typed against a service type, describe how that service
+// works, and send them to Penji (or the right subpage) to actually book it.
+// Update here if service descriptions or the Penji link change.
+
+const TUTORING_SERVICES = [
+  {
+    key: 'writing',
+    label: '✍️ Writing Tutoring',
+    match: ['writing', 'essay', 'paper', 'thesis', 'expos', 'composition', 'personal statement'],
+    description: 'One-on-one help with brainstorming, organizing ideas, formulating a thesis, structuring paragraphs, and developing an argument. Supports a variety of disciplines and courses, for both undergrad and grad students.',
+    formats: 'In-person by appointment and drop-in, online by appointment via Zoom, and asynchronous feedback on Canvas (comments back in 24–48 hrs).',
+    eligibility: 'All Rutgers undergraduate and graduate students. Free.',
+    bookUrl: 'https://learningcenters.rutgers.edu/student-services/writing-tutoring'
+  },
+  {
+    key: 'coaching',
+    label: '🧭 Academic Coaching',
+    match: ['coach', 'coaching', 'time management', 'organization', 'study skills', 'motivation'],
+    description: 'Comprehensive support to improve academic and self-management skills — time management, organization, and study strategies.',
+    formats: 'One-on-one meetings with a professional academic coach, or drop-in group sessions with a peer coach.',
+    eligibility: 'All Rutgers undergraduate students. Free.',
+    bookUrl: 'https://learningcenters.rutgers.edu/student-services/penji'
+  },
+  {
+    key: 'study_groups',
+    label: '👥 Study Groups',
+    match: ['study group', 'group study', 'review session'],
+    description: 'Peer-led sessions where students work together to review course material and build study strategies — note-taking, problem-solving, and test prep tied to the actual course content.',
+    formats: 'In-person and online sessions tied to specific participating courses.',
+    eligibility: 'Must be enrolled in a participating course. Free.',
+    bookUrl: 'https://learningcenters.rutgers.edu/student-services/penji'
+  },
+  {
+    key: 'graduate',
+    label: '🎓 Graduate Student Services',
+    match: ['stat', 'statistics', 'gre', 'grad school', 'graduate', 'quantitative', 'spss', 'r studio'],
+    description: 'Support for quantitative methods and statistical analysis coursework (study methods, data clean-up, statistical software), plus GRE prep and application guidance.',
+    formats: 'Scheduled one-on-one appointments.',
+    eligibility: 'Rutgers graduate students. Free.',
+    bookUrl: 'https://learningcenters.rutgers.edu/student-services/graduate-students'
+  },
+  {
+    key: 'peer',
+    label: '📖 Peer (Course) Tutoring',
+    match: [], // fallback — matches everything else (Calculus, Chemistry, etc.)
+    description: 'Walk-in group tutoring for many introductory and some upper-level courses, led by students who previously earned an A or B+ in that course. Covers over 50 courses across the New Brunswick campuses.',
+    formats: 'Walk-in group format on all 4 campuses, plus online through Penji.',
+    eligibility: 'All Rutgers undergraduate students. Free. Limited availability during reading days/finals.',
+    bookUrl: 'https://learningcenters.rutgers.edu/student-services/peer-tutoring'
+  },
+  {
+    key: 'cs_lounge',
+    label: '💻 Coding & Social Lounge (CSL)',
+    match: ['computer science', 'cs1', 'cs2', 'programming', 'coding', 'data structures', 'algorithms', 'rucats'],
+    description: 'Run by the CS Department (not the Learning Centers) — a collaborative space where students can get tutoring for most CS classes. Tutors clarify code logic and lecture concepts but do not fix, debug, or write code for you. For CS111/CS112 specifically, RUCATS (also CS-department run) offers dedicated in-person and virtual tutoring.',
+    formats: 'Drop-in, in-person at the CSL (Hill Center Annex, Room 252, Busch Campus). RUCATS drop-in tutoring is in Hill Center, Room 248, Busch Campus, plus virtual options.',
+    eligibility: 'Rutgers CS students and anyone taking CS coursework. Free.',
+    bookUrl: 'https://spec.cs.rutgers.edu/spaces/the-csl/'
+  },
+];
+
+const PENJI_URL = 'https://learningcenters.rutgers.edu/student-services/penji';
+
+function matchTutoringService(subject) {
+  const q = subject.toLowerCase();
+  for (const svc of TUTORING_SERVICES) {
+    if (svc.match.some((kw) => q.includes(kw))) return svc;
+  }
+  // fallback: peer/course tutoring (last entry, empty match array)
+  return TUTORING_SERVICES[TUTORING_SERVICES.length - 1];
+}
+
 // ── Resource catalog ─────────────────────────────────────────────────────────
 // Category slug → display name + article list
 // Article value = the URL slug after /resources/ on learningcenters.rutgers.edu
@@ -149,10 +226,10 @@ const RESOURCE_CATALOG = {
     articles: [
       { name: 'How to Eat and Sleep Before Exams',            value: 'how-eat-and-sleep-exams' },
       { name: 'What to Eat While Studying',                   value: 'what-eat-while-studying' },
-      { name: 'Tips for Healthy Student Living',              value: 'tips-healthy-student-living' },
-      { name: 'Journaling for Self-Care and Improvement',     value: 'journaling-self-care-and-improvement' },
-      { name: 'Practice Meditation for a Calmer Mind',        value: 'practice-meditation-calmer-mind' },
-      { name: 'Healthy Nutrition for College Students',       value: 'healthy-nutrition-college-students' },
+      { name: 'Tips for Healthy Student Living',               value: 'tips-healthy-student-living' },
+      { name: 'Journaling for Self-Care and Improvement',      value: 'journaling-self-care-and-improvement' },
+      { name: 'Practice Meditation for a Calmer Mind',         value: 'practice-meditation-calmer-mind' },
+      { name: 'Healthy Nutrition for College Students',        value: 'healthy-nutrition-college-students' },
     ]
   },
   'study-smarter': {
@@ -529,6 +606,73 @@ async function handleHours(interaction, userId) {
   logger.info('Handled /hours', { userId, campus: 'all' });
 }
 
+// ── /tutor handler ────────────────────────────────────────────────────────────
+// subject → free-text, matched against TUTORING_SERVICES keywords to pick the
+//           right service type (writing / coaching / study groups / grad / peer)
+// campus  → optional, only used to surface that campus's Learning Center info
+//           (contact + location), since real seat availability lives in Penji
+//
+// We never claim "yes, X is tutored at Y campus right now" — actual course
+// coverage changes every semester and only lives in Penji. Instead this
+// explains the matching service and sends the student to book it.
+
+async function handleTutor(interaction, userId) {
+  const subject = interaction.options.getString('subject');
+  const campus = interaction.options.getString('campus'); // optional
+  const subjectDisplay = subject.length > 100 ? subject.slice(0, 97) + '...' : subject;
+
+  const svc = matchTutoringService(subject);
+  const c = campus ? CAMPUS_DATA[campus] : null;
+
+  const embed = {
+    color: 0xCC0033,
+    title: `${svc.label} — "${subject}"`,
+    url: svc.bookUrl,
+    fields: [
+      {
+        name: '📋 What this service covers',
+        value: svc.description,
+        inline: false
+      },
+      {
+        name: '🗓️ Format',
+        value: svc.formats,
+        inline: false
+      },
+      {
+        name: '✅ Eligibility',
+        value: svc.eligibility,
+        inline: false
+      },
+      {
+        name: '📲 Book it',
+        value: svc.key === 'cs_lounge'
+          ? `Drop by the CSL directly — no Penji booking needed. More info: ${svc.bookUrl}`
+          : `Actual tutor availability by course changes each semester and is only listed in [Penji](${PENJI_URL}) — search "${subject}" there to see current openings.\nMore info: ${svc.bookUrl}`,
+        inline: false
+      }
+    ],
+    footer: { text: 'Rutgers Learning Centers · learningcenters.rutgers.edu' }
+  };
+
+  if (c) {
+    embed.fields.push({
+      name: `📍 ${c.name}`,
+      value: `${c.building}\n${c.address}\n📞 ${c.phone}\n[View on map](${c.mapsUrl})`,
+      inline: false
+    });
+  } else {
+    embed.fields.push({
+      name: '📍 Campuses',
+      value: 'Available across Busch, College Ave, Cook/Douglass, and Livingston. Use `/tutor subject campus:` to see one campus\'s contact info.',
+      inline: false
+    });
+  }
+
+  await interaction.editReply({ embeds: [embed] }).catch((err) => logger.error('Edit reply failed:', err.message));
+  logger.info('Handled /tutor', { userId, subject, campus: campus || 'any', matchedService: svc.key });
+}
+
 // ── /resources ────────────────────────────────────────────────────────────────
 // category → static dropdown (9 choices)
 // article  → autocomplete filtered by selected category
@@ -664,6 +808,9 @@ async function handleHelp(interaction) {
   const helpText = [
     '**📚 Rutgers Learning Centers — Commands**',
     '',
+    '`/tutor <subject> [campus]` — Find tutoring for a subject and see how to book it.',
+    '   Type a subject (e.g. Calculus, Writing, Stats) and optionally pick a campus.',
+    '',
     '`/resources [category] [article]` — Browse study tips and academic resources by topic.',
     '   Pick a category (e.g. Ace Your Exams, Study Smarter) then select a specific article.',
     '',
@@ -696,7 +843,7 @@ async function handleInteraction(interaction) {
   if (!interaction.isChatInputCommand()) return;
 
   const { commandName } = interaction;
-  const validCommands = ['resources', 'ask', 'help', 'hours'];
+  const validCommands = ['resources', 'ask', 'help', 'hours', 'tutor'];
   if (!validCommands.includes(commandName)) return;
 
   const userId = interaction.user.id;
@@ -732,6 +879,7 @@ async function handleInteraction(interaction) {
     if (commandName === 'ask')       await handleAsk(interaction, userId, username);
     if (commandName === 'help')      await handleHelp(interaction);
     if (commandName === 'hours')     await handleHours(interaction, userId);
+    if (commandName === 'tutor')     await handleTutor(interaction, userId);
   } catch (err) {
     logger.error('Interaction handler error:', err.message);
     await interaction
